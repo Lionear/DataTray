@@ -19,6 +19,7 @@ using DataTray.App.Completion;
 using DataTray.App.Controls;
 using DataTray.App.Converters;
 using DataTray.App.ViewModels;
+using DataTray.Core.Export;
 using DataTray.Core.Editing;
 using DataTray.Core.Shortcuts;
 
@@ -552,7 +553,7 @@ public partial class DocumentView : UserControl
         }
 
         var value = _currentRow.Cells[_currentColumnIndex].Value;
-        await CopyFeedback.CopyAsync(this, value?.ToString() ?? string.Empty, _viewModel?.Loc["CopiedToClipboard"] ?? "Copied");
+        await CopyFeedback.CopyAsync(this, CellValueFormatter.Format(value), _viewModel?.Loc["CopiedToClipboard"] ?? "Copied");
     }
 
     private void OnCopyClick(object? sender, RoutedEventArgs e) => _ = CopyTsvAsync(includeHeaders: false);

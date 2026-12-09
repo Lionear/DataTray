@@ -37,6 +37,12 @@ public static class SqlLiteralFormatter
             DateTime dt => $"'{dt:yyyy-MM-dd HH:mm:ss.fffffff}'",
             DateTimeOffset dto => $"'{dto:yyyy-MM-dd HH:mm:ss.fffffffzzz}'",
             Guid guid => $"'{guid}'",
+            byte[] bytes => providerId switch
+            {
+                "sqlserver" => "0x" + Convert.ToHexString(bytes),
+                "postgres" or "postgresql" => $"'\\x{Convert.ToHexString(bytes)}'",
+                _ => $"X'{Convert.ToHexString(bytes)}'"
+            },
             string s => $"'{EscapeString(s)}'",
             _ => $"'{EscapeString(Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty)}'"
         };
