@@ -340,7 +340,7 @@ public sealed class MsSqlProvider : IDbProvider, ICustomConnectionUi, ICustomNod
         var isLob = new bool[reader.FieldCount];
         for (var i = 0; i < reader.FieldCount; i++)
         {
-            columns.Add(new ResultColumn(reader.GetName(i), reader.GetFieldType(i)));
+            columns.Add(new ResultColumn(reader.GetName(i), reader.GetFieldType(i) ?? typeof(byte[])));
             // SqlClient reports (n)varchar(max)/varbinary(max)/text/ntext/image/xml as ColumnSize int.MaxValue.
             isLob[i] = schema[i].ColumnSize == int.MaxValue;
         }
@@ -385,7 +385,7 @@ public sealed class MsSqlProvider : IDbProvider, ICustomConnectionUi, ICustomNod
         public int FieldCount => reader.FieldCount;
         public bool IsNull(int i) => reader.IsDBNull(i);
         public bool IsLob(int i) => isLob[i];
-        public object? GetValue(int i) => reader.GetValue(i) is var v && v is DBNull ? null : v;
+        public object? GetValue(int i) => ReadValue(reader, i);
         public Stream GetStream(int i) => reader.GetStream(i);
         public TextReader GetTextReader(int i) => reader.GetTextReader(i);
     }
@@ -456,8 +456,7 @@ public sealed class MsSqlProvider : IDbProvider, ICustomConnectionUi, ICustomNod
             var row = new object?[fields.Length];
             for (var i = 0; i < fields.Length; i++)
             {
-                var value = reader.GetValue(fields[i]);
-                row[i] = value is DBNull ? null : value;
+                row[i] = ReadValue(reader, fields[i]);
             }
 
             rows.Add(row);
@@ -490,8 +489,7 @@ public sealed class MsSqlProvider : IDbProvider, ICustomConnectionUi, ICustomNod
             var row = new object?[fields.Length];
             for (var i = 0; i < fields.Length; i++)
             {
-                var value = reader.GetValue(fields[i]);
-                row[i] = value is DBNull ? null : value;
+                row[i] = ReadValue(reader, fields[i]);
             }
 
             rows.Add(row);
@@ -509,6 +507,19 @@ public sealed class MsSqlProvider : IDbProvider, ICustomConnectionUi, ICustomNod
     // KeyInfo makes SqlClient append a hidden primary-key hint column purely to resolve key metadata — it is
     // still counted in reader.FieldCount, so a query that doesn't select the PK (e.g. "SELECT Col1, Col2 FROM
     // Tab1") got a phantom extra "Id" column, NULL in every row, unless it's filtered out here (SE-282).
+    // hierarchyid/geography/geometry are CLR UDTs: SqlClient has no field type for them (null) and GetValue
+    // needs Microsoft.SqlServer.Types, which DataTray does not ship (it throws FileNotFoundException). Their
+    // raw serialized bytes are always readable and are what SSMS shows too.
+    private static object? ReadValue(SqlDataReader reader, int ordinal)
+    {
+        if (reader.IsDBNull(ordinal))
+        {
+            return null;
+        }
+
+        return reader.GetFieldType(ordinal) is null ? reader.GetSqlBytes(ordinal).Value : reader.GetValue(ordinal);
+    }
+
     private static (List<ResultColumn> Columns, int[] Fields) BuildColumns(SqlDataReader reader)
     {
         var schema = reader.GetColumnSchema();
@@ -522,7 +533,7 @@ public sealed class MsSqlProvider : IDbProvider, ICustomConnectionUi, ICustomNod
                 continue;
             }
 
-            columns.Add(new ResultColumn(reader.GetName(i), reader.GetFieldType(i))
+            columns.Add(new ResultColumn(reader.GetName(i), reader.GetFieldType(i) ?? typeof(byte[]))
             {
                 BaseSchema = col.BaseSchemaName,
                 BaseTable = col.BaseTableName,

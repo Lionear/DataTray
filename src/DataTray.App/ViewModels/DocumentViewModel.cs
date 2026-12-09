@@ -2359,7 +2359,7 @@ public partial class DocumentViewModel : ViewModelBase, IQueryDocument
             return "NULL";
         }
 
-        var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+        var text = CellValueFormatter.Format(value);
         var trimmed = text.TrimStart();
         if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
         {

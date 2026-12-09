@@ -17,7 +17,7 @@ public static class ResultExporter
         sb.AppendLine(string.Join(",", columns.Select(c => CsvField(c.Name))));
         foreach (var row in rows)
         {
-            sb.AppendLine(string.Join(",", row.Select(v => CsvField(v is null or DBNull ? "" : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)))));
+            sb.AppendLine(string.Join(",", row.Select(v => CsvField(CellValueFormatter.Format(v)))));
         }
 
         return sb.ToString();
@@ -43,7 +43,7 @@ public static class ResultExporter
         foreach (var row in rows)
         {
             sb.AppendLine(string.Join('\t', row.Select(v =>
-                TsvField(v is null or DBNull ? "" : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)))));
+                TsvField(CellValueFormatter.Format(v)))));
         }
 
         return sb.ToString().TrimEnd('\r', '\n');
@@ -93,7 +93,7 @@ public static class ResultExporter
                 writer.WriteRawValue(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!, skipInputValidation: true);
                 break;
             default:
-                writer.WriteStringValue(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture));
+                writer.WriteStringValue(CellValueFormatter.Format(value));
                 break;
         }
     }
@@ -114,7 +114,7 @@ public static class ResultExporter
     }
 
     private static string FormatMarkdownValue(object? value) =>
-        value is null or DBNull ? "" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        CellValueFormatter.Format(value);
 
     // Palette and metrics for the styled variants. Hex rather than a theme brush on purpose: this HTML
     // leaves the app, so it can't reference anything the app resolves at runtime.
@@ -192,7 +192,7 @@ public static class ResultExporter
                 // text "NULL" in a string column. Plain keeps its blank cell.
                 var text = isNull
                     ? style == HtmlTableStyle.Plain ? "" : "NULL"
-                    : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                    : CellValueFormatter.Format(value);
                 sb.Append("<td").Append(Attribute(CellCss(i, isNull, rowIndex % 2 == 1))).Append('>')
                     .Append(HtmlEscape(text)).Append("</td>");
             }
